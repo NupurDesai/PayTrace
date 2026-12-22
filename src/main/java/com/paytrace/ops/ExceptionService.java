@@ -36,16 +36,26 @@ public class ExceptionService {
     }
 
     /** Opens one case per distinct problem, so reruns do not create copies. */
-    public void open(Long transactionId, String reason) {
-        String severity = reason.startsWith("Status mismatch") ? "CRITICAL"
-                : reason.startsWith("Delayed") ? "MEDIUM" : "HIGH";
-        String text = reason.length() > 500 ? reason.substring(0, 500) : reason;
-        long existing = db.sql("select count(*) from exceptions where transaction_id = ? and description = ?")
-                .params(transactionId, text).query(Long.class).single();
-        if (existing > 0) return;
-        db.sql("insert into exceptions(transaction_id, severity, description, status, created_at) values (?,?,?,'OPEN',?)")
-                .params(transactionId, severity, text, OffsetDateTime.now()).update();
-    }
+    /** Opens one active case per distinct problem. */
+public void open(Long transactionId, String reason) {
+    String severity = reason.startsWith("Status mismatch") ? "CRITICAL"
+            : reason.startsWith("Delayed") ? "MEDIUM" : "HIGH";
+
+    String text = reason.length() > 500
+            ? reason.substring(0, 500)
+            : reason;
+
+    db.sql("""
+            INSERT INTO exceptions
+                (transaction_id, severity, description, status, created_at)
+            VALUES (?, ?, ?, 'OPEN', ?)
+            ON CONFLICT (transaction_id, description)
+            WHERE status IN ('OPEN', 'INVESTIGATING', 'PENDING_APPROVAL')
+            DO NOTHING
+            """)
+            .params(transactionId, severity, text, OffsetDateTime.now())
+            .update();
+}
 
     @Transactional(readOnly = true)
     public List<Case> list() {

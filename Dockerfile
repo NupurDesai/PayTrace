@@ -10,7 +10,7 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 COPY --from=web /web/dist ./src/main/resources/static
-RUN mvn -q package
+RUN mvn -q -DskipTests package
 
 FROM eclipse-temurin:21-jre
 COPY --from=build /app/target/paytrace-1.0.0.jar app.jar

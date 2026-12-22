@@ -16,6 +16,17 @@ public final class Rules {
     public static Verdict evaluate(Transaction t, boolean duplicate, Instant now, Duration delay) {
         Map<Source, SourceRecord> by = new EnumMap<>(Source.class);
         t.records.forEach(r -> by.put(r.source, r));
+
+
+by.forEach((source, record) -> {
+    System.out.println(
+            "DEBUG " + source
+            + " | status=" + record.status
+            + " | amount=" + record.amount
+            + " | currency=" + record.currency
+    );
+});
+
         List<String> issues = new ArrayList<>();
         boolean missing = false;
         for (Source s : Source.values()) {
@@ -35,18 +46,41 @@ public final class Rules {
         SourceStatus merchant = by.get(Source.MERCHANT).status;
         boolean pending = bank == SourceStatus.PENDING || gateway == SourceStatus.PENDING
                 || merchant == SourceStatus.PENDING;
-        if (bank == gateway && gateway == merchant && !pending) {
-            return new Verdict(Outcome.MATCHED, false, "All records agree on amount, currency and status");
-        }
-        // Safe case: both money-moving systems are final and agree; only the merchant lags.
-        if (bank == gateway && bank != SourceStatus.PENDING && merchant == SourceStatus.PENDING) {
-            return new Verdict(Outcome.AUTO_RESOLVED, false,
-                    "Bank and gateway agree on " + bank + "; merchant confirmation was pending");
-        }
+
+// All three systems agree on a final status.
+if (bank == gateway && gateway == merchant && !pending) {
+    return new Verdict(
+            Outcome.MATCHED,
+            false,
+            "All records agree on amount, currency and status"
+    );
+}
+
+
         String seen = "Bank " + bank + ", gateway " + gateway + ", merchant " + merchant;
-        if (pending && Duration.between(t.createdAt, now).compareTo(delay) < 0) {
-            return new Verdict(Outcome.AWAITING, false, "Waiting for confirmation. " + seen);
-        }
+
+// Give external systems time to send their confirmations.
+if (pending && Duration.between(t.createdAt, now).compareTo(delay) < 0) {
+    return new Verdict(
+            Outcome.AWAITING,
+            false,
+            "Waiting for confirmation. " + seen
+    );
+}
+
+// Safe case: bank and gateway agree on a final status.
+// Merchant confirmation is still pending after the configured delay.
+if (bank == gateway
+        && bank != SourceStatus.PENDING
+        && merchant == SourceStatus.PENDING) {
+    return new Verdict(
+            Outcome.AUTO_RESOLVED,
+            false,
+            "Bank and gateway agree on " + bank
+                    + "; merchant confirmation remained pending after the waiting period"
+    );
+}
+
         return manual(false, (pending ? "Delayed confirmation. " : "Status mismatch. ") + seen);
     }
 

@@ -22,9 +22,10 @@ public class Transaction {
     public Types.ReconciliationStatus reconciliationStatus;
     @Column(name = "created_at") public Instant createdAt;
 
-    @ElementCollection
-    @CollectionTable(name = "source_records", joinColumns = @JoinColumn(name = "transaction_id"))
-    public List<SourceRecord> records = new ArrayList<>();
+@ElementCollection
+@CollectionTable(name = "source_records", joinColumns = @JoinColumn(name = "transaction_id"))
+@org.hibernate.annotations.BatchSize(size = 100)
+public List<SourceRecord> records = new ArrayList<>();
 
     @ElementCollection
     @CollectionTable(name = "transaction_events", joinColumns = @JoinColumn(name = "transaction_id"))

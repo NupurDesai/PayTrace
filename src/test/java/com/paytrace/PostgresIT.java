@@ -6,17 +6,13 @@ import com.paytrace.tx.TransactionRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.springframework.test.context.TestPropertySource;
+
 
 /** Runs the migrations and demo seed on real PostgreSQL. Used by `mvn verify`. */
-@Testcontainers
+@TestPropertySource(locations = "classpath:config/application.properties")
 @SpringBootTest
 class PostgresIT {
-    @Container @ServiceConnection
-    static PostgreSQLContainer<?> db = new PostgreSQLContainer<>("postgres:17");
 
     @Autowired TransactionRepository transactions;
 
