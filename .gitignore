@@ -1,0 +1,6 @@
+target/
+.idea/
+*.class
+.env
+node_modules/
+dist/
